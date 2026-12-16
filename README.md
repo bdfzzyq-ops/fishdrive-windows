@@ -5,8 +5,8 @@
 ## 在 Windows 上运行
 
 1. 下载仓库 ZIP，完整解压到普通可写目录，例如 `D:\FishDrive`。只用一个副本，不要在压缩包里运行。
-2. 安装 [Python 3.12 或 3.11 64 位](https://www.python.org/downloads/windows/)（包含 py 启动器）和 [Node.js LTS](https://nodejs.org/)。不需要 Docker、安卓模拟器、ChatGPT、API Key 或手机常连。
-3. 双击 **Start.cmd**。首次会联网安装 Python 依赖和 Playwright Chromium，下载中断可以重试。中文管理页已预编译。服务监听本机 http://127.0.0.1:17880 ，请保持控制台运行。
+2. 在 Windows 10/11 x64 双击 **Start.cmd**。启动器优先复用可用的 Python 3.12 或 3.11（64 位）和 Node.js 22 以上 LTS（含 22）。缺少时，会自动从官网下载并校验，给当前用户安装 Python 3.12.10，并在 `%LOCALAPPDATA%\FishDrive\runtime` 配置助手专用 Node.js 24 LTS。不会修改系统 PATH，无需手动安装或重开窗口。
+3. 首次启动会继续联网安装 Python 依赖和 Playwright Chromium。请保持窗口打开。下载中断后重新双击即可。需要 Windows PowerShell 5.1 及可访问 python.org、nodejs.org、PyPI 和 Playwright 下载站的网络。服务只监听本机 http://127.0.0.1:17880 。无需 Docker、安卓模拟器、ChatGPT 或 API Key。
 4. 在控制台按 **6** 查看随机初始密码。用 admin 登录并修改密码。账号管理里扫码添加本人账号，登录验证需本人完成。不要向任何人发送 Cookie 或密码。
 5. 在商品页同步在售商品。在卡密管理新增「固定文字」，点击「生成网盘交付话术」，输入 HTTPS 链接和可选提取码，检查完整文案后保存。不要开启卡券模板。回商品页为对应商品配置单规格发货，启用绑定并只选这张卡，发放数量设为 1。每单发一次相同链接。仅支持这种商品专属绑定，通用规则、多规格、批量卡密、小刀订单均不走新版自动交付。
 6. 先保持预演。正常交易触发新订单消息后按 **5** 核查预演和异常记录。账号取不到卖出的订单、支付时间或买家信息时会跳过，无法靠聊天文字代替支付凭据。没有触发记录请查看后台日志和平台订单。
