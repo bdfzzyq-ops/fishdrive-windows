@@ -1,0 +1,64 @@
+import unittest,tempfile,sqlite3
+from pathlib import Path
+from unittest.mock import Mock,AsyncMock,patch
+from app import drive_local as d
+
+class Flow(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        folder=tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root=patch.object(d,'ROOT',Path(folder.name));root.start();self.addCleanup(root.stop)
+        self.db=Mock()
+        self.v=dict(enabled=True,card_id=4,binding_enabled=True,card_enabled=True,delivery_count=1)
+        self.db.get_item_delivery_config.return_value=dict(enabled=True,is_multi_spec=False,variants=[self.v])
+        self.db.get_card_by_id.return_value=dict(type='text',enabled=True,text_content='资料 https://example.org/a')
+        self.client=Mock(cookie_id='shop',user_id=1)
+        self.client.send_msg=AsyncMock()
+        self.client.is_auto_confirm_enabled.return_value=True
+        self.client.auto_confirm=AsyncMock(return_value={'success':True})
+        self.client.get_all_items=AsyncMock(return_value=dict(success=True,confirmed_empty=True))
+        self.paid=dict(order_status='pending_ship',status_text='待发货',pay_time='2026-01-01',buyer_id='2',order_id='3',item_id='4')
+        self.fetch=AsyncMock(return_value=self.paid)
+    async def run_order(self,mode='ship'):
+        (d.ROOT/'mode.txt').write_text(mode)
+        with patch.object(d.asyncio,'sleep',new=AsyncMock()):
+            await d.deliver(self.client,self.db,self.client.ws,'3','4','2','cid',False,self.fetch)
+    async def test_preview(self):
+        await self.run_order('preview')
+        self.client.send_msg.assert_not_called()
+    async def test_bad_orders(self):
+        for change in [dict(in_refund=True),dict(buyer_id='5'),dict(order_id='1'),dict(pay_time=''),dict(item_id='7'),dict(order_status='shipped'),dict(status_text='待付款')]:
+            self.fetch.return_value={**self.paid,**change}
+            await self.run_order()
+        self.client.send_msg.assert_not_called()
+    async def test_bad_binding(self):
+        self.v['enabled']=False
+        await self.run_order()
+        self.client.send_msg.assert_not_called()
+    async def test_send_only(self):
+        await self.run_order('send')
+        self.client.send_msg.assert_awaited_once()
+        self.client.auto_confirm.assert_not_called()
+    async def test_duplicate(self):
+        await self.run_order();await self.run_order()
+        self.client.send_msg.assert_awaited_once()
+        self.client.auto_confirm.assert_awaited_once()
+        with sqlite3.connect(d.ROOT/'drive.sqlite') as conn:
+            self.assertIn('补货',conn.execute('select state from jobs').fetchone()[0])
+    async def test_timeout(self):
+        self.client.send_msg.side_effect=TimeoutError()
+        with self.assertRaises(TimeoutError):await self.run_order()
+        await self.run_order()
+        self.client.send_msg.assert_awaited_once()
+        self.client.auto_confirm.assert_not_called()
+    async def test_refund_after_send(self):
+        self.fetch.side_effect=[self.paid,{**self.paid,'in_refund':True}]
+        await self.run_order()
+        self.client.auto_confirm.assert_not_called()
+    async def test_confirm_failure(self):
+        self.client.auto_confirm.return_value={'success':False}
+        await self.run_order()
+        self.client.mark_delivery_sent.assert_not_called()
+    def test_incomplete(self):
+        self.assertIn('不完整',d.stock(dict(success=True,items=[]),'1'))
+        self.assertEqual('仍在售',d.stock(dict(success=True,items=[{'id':1}]),'1'))

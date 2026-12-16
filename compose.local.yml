@@ -1,0 +1,19 @@
+name: fishdrive
+services:
+  desk:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:17880:8080"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run Start.cmd first}
+      USER_REGISTRATION_ENABLED: "false"
+      SQL_LOG_ENABLED: "false"
+      DB_PATH: /app/data/xianyu_data.db
+      AI_REPLY_ENABLED: "false"
+      TZ: Asia/Shanghai
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./backups:/app/backups
+      - ./uploads:/app/static/uploads
