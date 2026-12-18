@@ -1008,9 +1008,6 @@ class XianyuLive:
         # 初始化订单状态处理器
         self._init_order_status_handler()
 
-        # 注册实例到类级别字典（用于API调用）
-        self._register_instance()
-
     def _init_order_status_handler(self):
         """初始化订单状态处理器"""
         try:
@@ -10391,6 +10388,8 @@ class XianyuLive:
     async def main(self):
         """主程序入口"""
         try:
+            # 只有监听任务拥有 WebSocket，临时查商品的实例不能覆盖它。
+            self._register_instance()
             logger.info(f"【{self.cookie_id}】开始启动XianyuLive主程序...")
             await self.create_session()  # 创建session
             logger.info(f"【{self.cookie_id}】Session创建完成，开始WebSocket连接循环...")
