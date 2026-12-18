@@ -4161,91 +4161,29 @@ class XianyuLive:
             return await self.get_item_info(item_id, retry_count + 1)
 
     def extract_item_id_from_message(self, message):
-        """从消息中提取商品ID的辅助方法"""
-        try:
-            # 方法1: 从message["1"]中提取（如果是字符串格式）
-            message_1 = message.get('1')
-            if isinstance(message_1, str):
-                # 尝试从字符串中提取数字ID
-                id_match = re.search(r'(\d{10,})', message_1)
-                if id_match:
-                    logger.info(f"从message[1]字符串中提取商品ID: {id_match.group(1)}")
-                    return id_match.group(1)
+        """只采用明确的商品字段，避免把会话、买家或订单编号当成商品。"""
+        from urllib.parse import parse_qs, urlsplit
+        candidates = set()
 
-            # 方法2: 从message["3"]中提取
-            message_3 = message.get('3', {})
-            if isinstance(message_3, dict):
+        def visit(obj):
+            if isinstance(obj, dict):
+                for key, value in obj.items():
+                    if key in ("itemId", "item_id"):
+                        candidates.add(str(value))
+                    elif key == "reminderUrl" and isinstance(value, str):
+                        try:
+                            candidates.update(parse_qs(urlsplit(value).query).get("itemId", []))
+                        except ValueError:
+                            continue
+                    elif isinstance(value, (dict, list)):
+                        visit(value)
+            elif isinstance(obj, list):
+                for entry in obj:
+                    visit(entry)
 
-                # 从extension中提取
-                if 'extension' in message_3:
-                    extension = message_3['extension']
-                    if isinstance(extension, dict):
-                        item_id = extension.get('itemId') or extension.get('item_id')
-                        if item_id:
-                            logger.info(f"从extension中提取商品ID: {item_id}")
-                            return item_id
-
-                # 从bizData中提取
-                if 'bizData' in message_3:
-                    biz_data = message_3['bizData']
-                    if isinstance(biz_data, dict):
-                        item_id = biz_data.get('itemId') or biz_data.get('item_id')
-                        if item_id:
-                            logger.info(f"从bizData中提取商品ID: {item_id}")
-                            return item_id
-
-                # 从其他可能的字段中提取
-                for key, value in message_3.items():
-                    if isinstance(value, dict):
-                        item_id = value.get('itemId') or value.get('item_id')
-                        if item_id:
-                            logger.info(f"从{key}字段中提取商品ID: {item_id}")
-                            return item_id
-
-                # 从消息内容中提取数字ID
-                content = message_3.get('content', '')
-                if isinstance(content, str) and content:
-                    id_match = re.search(r'(\d{10,})', content)
-                    if id_match:
-                        logger.info(f"【{self.cookie_id}】从消息内容中提取商品ID: {id_match.group(1)}")
-                        return id_match.group(1)
-
-            # 方法3: 遍历整个消息结构查找可能的商品ID
-            def find_item_id_recursive(obj, path=""):
-                if isinstance(obj, dict):
-                    # 直接查找itemId字段
-                    for key in ['itemId', 'item_id', 'id']:
-                        if key in obj and isinstance(obj[key], (str, int)):
-                            value = str(obj[key])
-                            if len(value) >= 10 and value.isdigit():
-                                logger.info(f"从{path}.{key}中提取商品ID: {value}")
-                                return value
-
-                    # 递归查找
-                    for key, value in obj.items():
-                        result = find_item_id_recursive(value, f"{path}.{key}" if path else key)
-                        if result:
-                            return result
-
-                elif isinstance(obj, str):
-                    # 从字符串中提取可能的商品ID
-                    id_match = re.search(r'(\d{10,})', obj)
-                    if id_match:
-                        logger.info(f"从{path}字符串中提取商品ID: {id_match.group(1)}")
-                        return id_match.group(1)
-
-                return None
-
-            result = find_item_id_recursive(message)
-            if result:
-                return result
-
-            logger.warning("所有方法都未能提取到商品ID")
-            return None
-
-        except Exception as e:
-            logger.error(f"提取商品ID失败: {self._safe_str(e)}")
-            return None
+        visit(message)
+        valid = {v for v in candidates if re.fullmatch(r"[0-9]{10,}", v)}
+        return next(iter(valid)) if len(valid) == 1 else None
 
     def debug_message_structure(self, message, context=""):
         """调试消息结构的辅助方法"""
@@ -9988,9 +9926,7 @@ class XianyuLive:
                         # 提取用户ID
                         try:
                             message_1 = message.get("1")
-                            if isinstance(message_1, str) and '@' in message_1:
-                                temp_user_id = message_1.split('@')[0]
-                            elif isinstance(message_1, dict):
+                            if isinstance(message_1, dict):
                                 # 从字典中提取用户ID
                                 if "10" in message_1 and isinstance(message_1["10"], dict):
                                     temp_user_id = message_1["10"].get("senderUserId", "unknown_user")
@@ -10003,13 +9939,7 @@ class XianyuLive:
 
                         # 提取商品ID
                         try:
-                            if "1" in message and isinstance(message["1"], dict) and "10" in message["1"] and isinstance(message["1"]["10"], dict):
-                                url_info = message["1"]["10"].get("reminderUrl", "")
-                                if isinstance(url_info, str) and "itemId=" in url_info:
-                                    temp_item_id = url_info.split("itemId=")[1].split("&")[0]
-
-                            if not temp_item_id:
-                                temp_item_id = self.extract_item_id_from_message(message)
+                            temp_item_id = self.extract_item_id_from_message(message)
                         except:
                             pass
 
