@@ -1,11 +1,9 @@
 """Windows 网盘交付版。自动执行前锁定账号和订单，异常时不猜测结果。"""
 import asyncio
 import os
-import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import urlsplit
 import logging
 
 log = logging.getLogger("drive")
@@ -37,9 +35,8 @@ def bound_text(db, shop, item, user):
     card = db.get_card_by_id(v["card_id"],user)
     if not card or card["type"] != "text" or not card["enabled"] or card.get("delivery_template_enabled"):
         return
-    text = (card.get("text_content") or "").strip()
-    links = re.findall(r'https://[^\s，。]+',text)
-    if len(links)==1 and urlsplit(links[0]).hostname and len(text)<=1500:
+    text = card.get("text_content")
+    if isinstance(text,str) and text.strip() and len(text)<=1500:
         return text
 
 def connect():
@@ -83,7 +80,7 @@ async def deliver(client,db,ws,oid,item,buyer,chat,card_only,fetch):
     run=mode()
     body=bound_text(db,shop,item,client.user_id)
     if not body:
-        diagnostic(key,"未绑定可用的单规格网盘固定文字")
+        diagnostic(key,"未绑定可用的单规格固定文字，请检查绑定、模板和文字长度")
         return
     async def paid():
         try:

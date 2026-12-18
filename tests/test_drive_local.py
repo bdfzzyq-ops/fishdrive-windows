@@ -35,6 +35,18 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         self.v['enabled']=False
         await self.run_order()
         self.client.send_msg.assert_not_called()
+    async def test_literal_text(self):
+        body = "  分享说明：点和斜杠\n第二行  "
+        self.db.get_card_by_id.return_value['text_content'] = body
+        await self.run_order('send')
+        self.client.send_msg.assert_awaited_once_with(self.client.ws,'cid','2',body,require_ack=True)
+
+    async def test_invalid_text(self):
+        for body in (None, '  \n', '字'*1501, 123):
+            self.db.get_card_by_id.return_value['text_content'] = body
+            await self.run_order()
+        self.client.send_msg.assert_not_called()
+
     async def test_send_only(self):
         await self.run_order('send')
         self.client.send_msg.assert_awaited_once()
