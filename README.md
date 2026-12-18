@@ -1,5 +1,13 @@
 # FishDrive ｜ Windows 闲鱼网盘交付助手
 
+## 交给本机 Agent 安装
+
+将 [仓库链接](https://github.com/bdfzzyq-ops/fishdrive-windows) 和下面这段话交给能操作 Windows 本机的 Agent。私有仓库需要先邀请对方的 GitHub 账号并接受邀请。每台电脑使用独立数据，仓库不带卖家的账号、商品绑定或发货内容。
+
+> 请在我的 Windows 电脑上按根目录 AGENTS.md 安装并启动 FishDrive，打开本机后台让我登录和扫码。按我指定的商品和文案配置固定文字交付，核对全部绑定后，为允许无需物流的商品开启真实发送和自动确认。请检查配置并说明真实订单是否验证过。
+
+详见 [安装流程](AGENTS.md)。扫码只完成账号登录。首次使用仍需指定商品和交付内容。个人账号可能没有卖出订单接口权限，无法核实付款时自动发货会停止。电脑需保持开机联网，安装后无需 Agent 常驻。
+
 基于 [23Star/xianyu-super-butler](https://github.com/23Star/xianyu-super-butler/tree/68e4da0e48f82c928f6b8d7a8046e6af04264e53) 二次开发，遵循 [AGPL-3.0](LICENSE)。保留上游署名及[原始说明](UPSTREAM.md)。这是非官方实验版，使用请遵守平台规则。只交付有权销售的资料。
 
 ## 在 Windows 上运行
