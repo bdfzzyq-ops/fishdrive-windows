@@ -86,7 +86,19 @@ async def deliver(client,db,ws,oid,item,buyer,chat,card_only,fetch):
         diagnostic(key,"未绑定可用的单规格网盘固定文字")
         return
     async def paid():
-        return valid(await fetch(shop,client.cookies_str,oid),oid,item,buyer)
+        try:
+            detail=await fetch(shop,client.cookies_str,oid)
+        except Exception as exc:
+            diagnostic(key,"订单查询异常："+type(exc).__name__)
+            return False
+        if not isinstance(detail,dict) or not detail:
+            diagnostic(key,"无订单详情，请核对登录状态和订单权限")
+            return False
+        missing=[k for k in ("order_id","buyer_id","item_id","order_status","status_text","pay_time") if not detail.get(k)]
+        if missing:
+            diagnostic(key,"订单字段缺失："+",".join(missing))
+            return False
+        return valid(detail,oid,item,buyer)
     if not await paid():
         diagnostic(key,"未核实付款、归属或退款状态，已停止")
         return
@@ -109,7 +121,16 @@ async def deliver(client,db,ws,oid,item,buyer,chat,card_only,fetch):
     record(key,"发货接口成功，库存待检查")
     client.mark_delivery_sent(oid,update_order_status=True)
     await asyncio.sleep(20)
-    status=stock(await client.get_all_items(),item)
+    for attempt in range(3):
+        try:
+            report=await client.get_all_items()
+            status=stock(report,item)
+            if report.get("success"):
+                break
+        except Exception as exc:
+            status="库存查询异常，请核对："+type(exc).__name__
+        if attempt<2:
+            await asyncio.sleep(10*(attempt+1))
     record(key,"发货接口成功，"+status)
     if status!="仍在售":
         diagnostic(key,status)

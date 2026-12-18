@@ -1,4 +1,4 @@
-import unittest,tempfile,sqlite3
+import unittest,tempfile
 from pathlib import Path
 from unittest.mock import Mock,AsyncMock,patch
 from app import drive_local as d
@@ -43,8 +43,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         await self.run_order();await self.run_order()
         self.client.send_msg.assert_awaited_once()
         self.client.auto_confirm.assert_awaited_once()
-        with sqlite3.connect(d.ROOT/'drive.sqlite') as conn:
-            self.assertIn('补货',conn.execute('select state from jobs').fetchone()[0])
+        self.assertIn('补货',d.recent()[0][-1])
     async def test_timeout(self):
         self.client.send_msg.side_effect=TimeoutError()
         with self.assertRaises(TimeoutError):await self.run_order()
@@ -59,6 +58,30 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         self.client.auto_confirm.return_value={'success':False}
         await self.run_order()
         self.client.mark_delivery_sent.assert_not_called()
+    async def test_detail_diagnostics(self):
+        self.fetch.side_effect=[None,{"order_id":"3"},TimeoutError("secret")]
+        for _ in range(3):
+            await self.run_order()
+        self.client.send_msg.assert_not_called()
+        notes=(d.ROOT/"checks.log").read_text(encoding="utf8")
+        for word in ("无订单详情","buyer_id","TimeoutError"):
+            self.assertIn(word,notes)
+        self.assertNotIn("secret",notes)
+
+    async def test_stock_recovery(self):
+        self.client.get_all_items.side_effect=[TimeoutError(),{"success":False},{"success":True,"items":[{"id":"4"}]}]
+        await self.run_order()
+        self.assertIn("仍在售",d.recent()[0][-1])
+        self.client.auto_confirm.assert_awaited_once()
+
+    async def test_stock_outage(self):
+        self.client.get_all_items.side_effect=TimeoutError()
+        await self.run_order()
+        await self.run_order()
+        self.assertEqual(3,self.client.get_all_items.await_count)
+        self.assertIn("库存查询异常",d.recent()[0][-1])
+        self.client.send_msg.assert_awaited_once()
+
     def test_incomplete(self):
         self.assertIn('不完整',d.stock(dict(success=True,items=[]),'1'))
         self.assertEqual('仍在售',d.stock(dict(success=True,items=[{'id':1}]),'1'))

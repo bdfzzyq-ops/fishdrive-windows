@@ -111,6 +111,9 @@ function Get-FishNode([string]$Cache) {
 }
 
 function Start-FishDrive {
+    if ('ARM64' -in @($env:PROCESSOR_ARCHITECTURE, $env:PROCESSOR_ARCHITEW6432)) {
+        throw '检测到 Windows ARM64，当前安装包仅验证 x64，请使用 Intel 或 AMD x64 电脑。'
+    }
     if (![Environment]::Is64BitOperatingSystem) { throw '需要 64 位 Windows 10 或 11。' }
     Set-Location -LiteralPath $PSScriptRoot
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12

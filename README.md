@@ -30,6 +30,8 @@ Windows 设置电源不睡眠，可将 Start.cmd 的快捷方式放到 Win+R 打
 
 ## 维护
 
+控制台选项 5 会记录订单查询异常类型、无详情或缺失的字段。无详情时无法判断账号是否有权限。发货接口成功后，在售查询失败最多重试两次，分别等待 10 秒和 20 秒，只重试查询。服务就绪后连续三次健康检查失败才重启，健康检查仅代表后台服务状态。启动器检测到 ARM64 时会停止安装。
+
 新代码位于 windows_local.py、app/drive_local.py、tests/test_drive_local.py 和 Start.cmd。另调整了消息应答、发货处理、数据库默认值、前端固定文字编辑器及启动流程。管理页保留上游其他功能，本版说明优先。DockerMenu.cmd 为备选部署流程，未经完整验证，请勿与本机版并行运行或混用数据库。请勿按上游 README 拉取原版镜像替代本版本。
 
 运行测试用 `python -m unittest discover -s tests -p test_drive_local.py`。重建前端在 frontend 下执行 `npm ci` 和 `npm run build`。不要公开管理端口。若通过网络向其他用户提供修改后的程序，须按许可证向这些用户提供对应源码。

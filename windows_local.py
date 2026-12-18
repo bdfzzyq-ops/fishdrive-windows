@@ -47,13 +47,18 @@ def supervise(env):
     failures=0
     while not STOP.is_set():
         start=time.monotonic()
+        missed=0
         with (DATA/'server.log').open('ab') as out:
             proc=subprocess.Popen([sys.executable,'-X','utf8','Start.py'],env=env,stdout=out,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
             try:
                 while proc.poll() is None and not STOP.wait(2 if not READY.is_set() else 25):
                     if health():
+                        missed=0
                         READY.set()
                     elif READY.is_set() or time.monotonic()-start>120:
+                        missed+=1
+                        if READY.is_set() and missed<3:
+                            continue
                         print('健康检查未通过，将重新启动。可在 data/server.log 查看详情。')
                         break
             finally:
