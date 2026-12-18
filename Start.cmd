@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules"
 cd /d "%~dp0" || exit /b 1
 chcp 65001 >nul
 set "PYTHONUTF8=1"
