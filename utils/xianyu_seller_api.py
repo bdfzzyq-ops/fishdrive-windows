@@ -35,6 +35,10 @@ from utils.user_agents import CHROME_UA
 class SellerApiError(Exception):
     """卖家端接口返回业务失败。"""
 
+    @property
+    def permission_denied(self):
+        return any("PERMISSION_EXCEPTION" in code for code in self.ret)
+
     def __init__(self, api: str, ret: List[str]):
         self.api = api
         self.ret = ret
@@ -464,6 +468,8 @@ class XianyuSellerAPI:
                     )
                     break
                 except SellerApiError as exc:
+                    if exc.permission_denied:
+                        raise
                     if attempt == 2:
                         logger.warning(
                             f"【{self.cookie_id}】第 {page} 页拉取失败（已重试 3 次）: {exc}"

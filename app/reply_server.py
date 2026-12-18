@@ -9501,6 +9501,10 @@ async def sync_sold_orders(
             res = await sync_account_orders(
                 cid, cookies_str, include_refund_history=include_refund_history
             )
+        except PermissionError:
+            summary['accounts'][cid] = {'error': '无卖出订单权限', 'permission_denied': True}
+            summary['incomplete_accounts'].append(cid)
+            continue
         except Exception as e:
             log_with_user('error', f"账号 {cid} 卖出订单同步异常: {e}", current_user)
             summary['accounts'][cid] = {'error': str(e)}
@@ -9527,7 +9531,12 @@ async def sync_sold_orders(
         current_user,
     )
 
+    denied = sum(bool(a.get('permission_denied')) for a in summary['accounts'].values())
+    if denied and denied == len(summary['accounts']):
+        return JSONResponse({'success': False, 'message': '平台拒绝访问卖出订单，无法核实付款，请人工核对', 'summary': summary})
     message = f"同步完成: 共 {summary['total']} 单，成功 {summary['saved']}"
+    if denied:
+        message += f"，{denied} 个账号无卖出订单权限"
     if summary['from_refund']:
         message += f"（含历史退款单 {summary['from_refund']} 单）"
     if summary['failed']:

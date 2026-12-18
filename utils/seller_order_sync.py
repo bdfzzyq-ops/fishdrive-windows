@@ -205,6 +205,8 @@ async def sync_account_orders(
         try:
             items = await api.iter_sold_orders(rows_per_page=50)
         except SellerApiError as exc:
+            if exc.permission_denied:
+                raise PermissionError("平台拒绝访问卖出订单，无法核实付款，请人工核对") from None
             logger.warning(f"【{cookie_id}】卖出订单拉取失败: {exc}")
             items = []
 
