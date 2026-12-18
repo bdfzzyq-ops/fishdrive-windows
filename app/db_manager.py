@@ -7257,8 +7257,15 @@ class DBManager:
                         return False
 
                 # 检查订单是否已存在
-                cursor.execute("SELECT order_id FROM orders WHERE order_id = ?", (order_id,))
+                cursor.execute("SELECT order_id, chat_id FROM orders WHERE order_id = ?", (order_id,))
                 existing = cursor.fetchone()
+
+                # 旧事件解析可能将会话号同时写入商品和买家字段。
+                chats = {str(v).split('@')[0] for v in (chat_id, existing[1] if existing else None) if v}
+                if item_id and str(item_id) in chats:
+                    item_id = None
+                if buyer_id and (str(buyer_id) in chats or buyer_id == "unknown_user"):
+                    buyer_id = None
 
                 if existing:
                     # 更新现有订单
