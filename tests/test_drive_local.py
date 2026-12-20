@@ -94,6 +94,32 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         self.assertIn("库存查询异常",d.recent()[0][-1])
         self.client.send_msg.assert_awaited_once()
 
+    async def test_binding_changed_during_lookup(self):
+        def lookup(*args):
+            self.v["enabled"]=False
+            return self.paid
+        self.fetch.side_effect=lookup
+        await self.run_order()
+        self.client.send_msg.assert_not_called()
+        self.assertEqual([],d.recent())
+
+    async def test_disconnect_before_confirm(self):
+        def reconnect(*args, **kwargs):
+            self.client.ws=Mock()
+            return self.paid
+        self.fetch.side_effect=[self.paid,self.paid]
+        self.client.send_msg.side_effect=reconnect
+        await self.run_order()
+        self.client.send_msg.assert_awaited_once()
+        self.client.auto_confirm.assert_not_called()
+
+    async def test_partial_stock_retry(self):
+        self.client.get_all_items.side_effect=[dict(success=True,items=[]),
+            dict(success=True,items=[dict(id="4")])]
+        await self.run_order()
+        self.assertIn("仍在售",d.recent()[0][-1])
+        self.client.auto_confirm.assert_awaited_once()
+
     def test_incomplete(self):
         self.assertIn('不完整',d.stock(dict(success=True,items=[]),'1'))
         self.assertEqual('仍在售',d.stock(dict(success=True,items=[{'id':1}]),'1'))

@@ -84,7 +84,7 @@ async def deliver(client,db,ws,oid,item,buyer,chat,card_only,fetch):
         return
     async def paid():
         try:
-            detail=await fetch(shop,client.cookies_str,oid)
+            detail=await asyncio.wait_for(fetch(shop,client.cookies_str,oid), timeout=60)
         except Exception as exc:
             diagnostic(key,"订单查询异常："+type(exc).__name__)
             return False
@@ -102,6 +102,9 @@ async def deliver(client,db,ws,oid,item,buyer,chat,card_only,fetch):
     if run not in ("send","ship"):
         diagnostic(key,"预演通过，未发送")
         return
+    if bound_text(db,shop,item,client.user_id) != body:
+        diagnostic(key,"查单期间绑定或文案发生变化，已停止")
+        return
     if mode()!=run or client.ws is not ws or not chat or not record(key,"发送结果待核对",True):
         return
     await client.send_msg(ws,chat,buyer,body,require_ack=True)
@@ -110,6 +113,9 @@ async def deliver(client,db,ws,oid,item,buyer,chat,card_only,fetch):
     if run!="ship" or card_only or not client.is_auto_confirm_enabled():
         return
     if not await paid() or mode()!="ship" or not client.is_auto_confirm_enabled():
+        return
+    if client.ws is not ws or bound_text(db,shop,item,client.user_id) != body:
+        diagnostic(key,"连接或绑定已变化，消息已应答，请人工核对发货")
         return
     record(key,"消息接口已应答，发货结果待核对")
     result=await client.auto_confirm(oid,item)
@@ -120,9 +126,9 @@ async def deliver(client,db,ws,oid,item,buyer,chat,card_only,fetch):
     await asyncio.sleep(20)
     for attempt in range(3):
         try:
-            report=await client.get_all_items()
+            report=await asyncio.wait_for(client.get_all_items(), timeout=90)
             status=stock(report,item)
-            if report.get("success"):
+            if report.get("success") and status != "在售清单不完整，请核对":
                 break
         except Exception as exc:
             status="库存查询异常，请核对："+type(exc).__name__
