@@ -43,16 +43,34 @@ def health():
     except Exception:
         return False
 
+def heartbeat(event):
+    # 每小时一个文件，保留最近 25 个小时的后台探测结果。
+    now=time.time()
+    path=DATA/time.strftime("health-%Y%m%d%H.log",time.localtime(now))
+    try:
+        new_hour=not path.exists()
+        with path.open("a",encoding="ascii") as f:
+            print(int(now),event,file=f)
+        if new_hour:
+            for old in DATA.glob("health-"+"[0-9]"*10+".log"):
+                if old.stat().st_mtime < now-25*3600:
+                    old.unlink()
+    except OSError:
+        pass  # 记录失败不能中断守护进程
+
 def supervise(env):
     failures=0
     while not STOP.is_set():
         start=time.monotonic()
         missed=0
+        heartbeat("start")
         with (DATA/'server.log').open('ab') as out:
             proc=subprocess.Popen([sys.executable,'-X','utf8','Start.py'],env=env,stdout=out,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
             try:
                 while proc.poll() is None and not STOP.wait(2 if not READY.is_set() else 25):
-                    if health():
+                    ok=health()
+                    heartbeat("ok" if ok else "failed")
+                    if ok:
                         missed=0
                         READY.set()
                     elif READY.is_set() or time.monotonic()-start>120:
@@ -62,6 +80,7 @@ def supervise(env):
                         print('健康检查未通过，将重新启动。可在 data/server.log 查看详情。')
                         break
             finally:
+                heartbeat("stop" if STOP.is_set() else "interrupted")
                 READY.clear()
                 if proc.poll() is None:
                     proc.terminate()

@@ -123,3 +123,21 @@ class Flow(unittest.IsolatedAsyncioTestCase):
     def test_incomplete(self):
         self.assertIn('不完整',d.stock(dict(success=True,items=[]),'1'))
         self.assertEqual('仍在售',d.stock(dict(success=True,items=[{'id':1}]),'1'))
+
+
+class HealthHistory(unittest.TestCase):
+    def test_hourly_history(self):
+        import os
+        import windows_local as launcher
+        with tempfile.TemporaryDirectory() as folder, patch.object(launcher,"DATA",Path(folder)):
+            old=Path(folder)/"health-2000010100.log"
+            old.touch()
+            os.utime(old,(1,1))
+            launcher.heartbeat("start")
+            launcher.heartbeat("ok")
+            self.assertFalse(old.exists())
+            events=[row.split()[1] for path in sorted(Path(folder).glob("health-*.log"))
+                    for row in path.read_text().splitlines()]
+            self.assertEqual(events,["start","ok"])
+        with patch.object(launcher,"DATA",Path(folder)):
+            launcher.heartbeat("failed")
