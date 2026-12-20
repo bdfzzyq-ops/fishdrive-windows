@@ -1,8 +1,13 @@
 # FishDrive 接手说明
 
-仓库为 [bdfzzyq-ops/fishdrive-windows](https://github.com/bdfzzyq-ops/fishdrive-windows)，私有，主分支 `main`。本文按代码版本 `e9d1c99` 编写。先读本文和 [README.md](README.md)，再用 `git status -sb` 和 `git log -3 --oneline` 核实当前分支及用户已有修改。
+仓库为 [bdfzzyq-ops/fishdrive-windows](https://github.com/bdfzzyq-ops/fishdrive-windows)，私有，主分支 `main`。本次换机交接基于 `44c221d`。先读本文和 [README.md](README.md)，再用 `git status -sb` 和 `git log -3 --oneline` 核实当前分支及用户已有修改。
 
-**下一项工作建议从干净 Windows 环境验证双击启动开始。** 目前能运行管理后台，个人账号的订单权限、真实交付、平台发货以及连续运行 24 小时均未实测。自动重新上架和库存回填尚未实现。不要把项目描述为已能全自动运营。
+## 换机交接
+
+- 新电脑按 [AGENTS.md](AGENTS.md) 安装。先在旧机控制台按 0 停止，避免同一账号双机监听。GitHub 只同步源码和文档。新装需重新扫码、配置绑定并核对历史交付，旧机的去重记录不会自动同步。保留旧机 data 的离线私密备份，勿提交。不要向已交付订单重复发货。
+- Windows x64 已验证复用现有 Python 和 Node、安装依赖、启动、健康检查、首页、退出和二次启动。缺少两个运行时的全新设备仍需验证。安装入口为 Install-Agent.ps1，agent_setup.py 可检查单账号配置。固定文字支持原文，无需 HTTPS 链接。
+- 旧机曾开启真实发送和账号自动确认。一次实单通过手动完整发货发出文案，另行提交无需物流确认成功并收到平台通知。卖出订单接口曾返回 PERMISSION_EXCEPTION，本地待发货状态可来自交易提醒。下一步优先核实可信付款数据来源，禁止绕过付款校验。端到端自动交付、自动补货和 24 小时运行仍未验收。
+- 以下为早期开发记录及验收计划，进度以本节为准。
 
 ## 用户目标和已确认的条件
 
